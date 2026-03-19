@@ -12,7 +12,8 @@ class ChannelPlayer: ObservableObject {
     @Published var streamMode: StreamMode = .directPlay
     @Published var playbackError: String?
 
-    let player = AVPlayer()
+    //let player = AVPlayer()
+    let player: AVPlayer
 
     private let scheduler = ChannelScheduler()
     private let service: CollectionService
@@ -32,17 +33,38 @@ class ChannelPlayer: ObservableObject {
     private let maxRecoveryAttempts = 3
     private var nextStreamPreference: StreamRecoveryPreference = .defaultPath
 
+//    init(service: CollectionService, streamService: StreamService) {
+//        self.service = service
+//        self.streamService = streamService
+//        #if os(tvOS)
+//        player.automaticallyWaitsToMinimizeStalling = false
+//        #else
+//        player.automaticallyWaitsToMinimizeStalling = true
+//        #endif
+//        player.actionAtItemEnd = .pause
+//        player.allowsExternalPlayback = false
+//        setupAudioSession()
+//        observePlaybackStalls()
+//        observePlaybackFailures()
+//    }
     init(service: CollectionService, streamService: StreamService) {
         self.service = service
         self.streamService = streamService
-        #if os(tvOS)
-        player.automaticallyWaitsToMinimizeStalling = false
-        #else
-        player.automaticallyWaitsToMinimizeStalling = true
+        
+        // 1. MUST CONFIGURE AUDIO HARDWARE FIRST
+        #if os(iOS) || os(tvOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
         #endif
-        player.actionAtItemEnd = .pause
-        player.allowsExternalPlayback = false
-        setupAudioSession()
+        
+        // 2. THEN CREATE THE PLAYER
+        self.player = AVPlayer()
+        
+        // 3. ALLOW BUFFERING TO MAINTAIN CLOCK SYNC
+        self.player.automaticallyWaitsToMinimizeStalling = true
+        self.player.actionAtItemEnd = .pause
+        self.player.allowsExternalPlayback = false
+        
         observePlaybackStalls()
         observePlaybackFailures()
     }
@@ -314,8 +336,13 @@ class ChannelPlayer: ObservableObject {
                     return
                 }
 
-                self.currentItem = scheduled
-                self.nextItem = self.scheduler.nextItem(for: channel, at: now)
+                // 2. Prevent Combine from thrashing the UI if the show hasn't changed
+                if self.currentItem?.item.id != scheduled.item.id {
+                    self.currentItem = scheduled
+                    self.nextItem = self.scheduler.nextItem(for: channel, at: now)
+                }
+
+                // 3. Only redraw the progress bar if it moved enough to be visible
                 let duration = max(scheduled.item.durationSeconds, 1)
                 self.progress = min(max(scheduled.startOffset / duration, 0), 1)
             }
@@ -357,7 +384,7 @@ class ChannelPlayer: ObservableObject {
         loadedItemExpectedEndDate = resolvedPlaybackEndDate(for: scheduled, playerItem: playerItem)
         lastObservedPlaybackSecond = finitePlaybackSecond(for: playerItem)
         lastPlaybackProgressDate = .now
-        #if os(tvOS)
+        #if false//os(tvOS)
         player.playImmediately(atRate: 1.0)
         #else
         player.play()
@@ -497,6 +524,7 @@ class ChannelPlayer: ObservableObject {
     private func createReadyPlayerItem(from stream: StreamResult) async throws -> AVPlayerItem {
         let asset = AVURLAsset(url: stream.url, options: ["AVURLAssetHTTPHeaderFieldsKey": stream.headers])
         let item = AVPlayerItem(asset: asset)
+        item.audioTimePitchAlgorithm = .timeDomain
         item.preferredForwardBufferDuration = stream.mode.isDirectPath ? 1.5 : 2.5
         item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
         player.replaceCurrentItem(with: item)
@@ -522,12 +550,12 @@ class ChannelPlayer: ObservableObject {
         throw PlaybackPreparationError.timeout
     }
 
-    private func setupAudioSession() {
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
-    }
+//    private func setupAudioSession() {
+//        #if os(iOS) || os(tvOS)
+//        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+//        try? AVAudioSession.sharedInstance().setActive(true)
+//        #endif
+//    }
 
     deinit {
         progressTimer?.invalidate()

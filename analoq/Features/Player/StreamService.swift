@@ -95,6 +95,7 @@ actor StreamService {
             URLQueryItem(name: "offset",                    value: String(format: "%.3f", normalizedOffset)),
             URLQueryItem(name: "mediaIndex",                value: "0"),
             URLQueryItem(name: "partIndex",                 value: "0"),
+            URLQueryItem(name: "directStreamAudio",         value: "0"),
             URLQueryItem(name: "videoQuality",              value: playbackProfile.videoQuality.qualityValue),
             URLQueryItem(name: "videoResolution",           value: playbackProfile.resolution),
             URLQueryItem(name: "maxVideoBitrate",           value: "\(playbackProfile.maxBitrate)"),
@@ -102,8 +103,11 @@ actor StreamService {
             URLQueryItem(name: "directPlay",                value: directPlay ? "1" : "0"),
             URLQueryItem(name: "protocol",                  value: "hls"),
             URLQueryItem(name: "fastSeek",                  value: "1"),
-            URLQueryItem(name: "copyts",                    value: "1"),
-            URLQueryItem(name: "subtitles",                 value: "burn"),
+            //URLQueryItem(name: "copyts",                    value: "1"),
+            URLQueryItem(name: "copyts",                    value: "0"),
+            //URLQueryItem(name: "subtitles",                 value: "burn"),
+            URLQueryItem(name: "audioCodec",                value: "aac"),
+            URLQueryItem(name: "includeFMP4",               value: "1"), // Forces Fragmented MP4 instead of MPEG-TS
         ]
         guard let url = components.url else { throw StreamError.transcodeSessionFailed }
         return url
