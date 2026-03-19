@@ -431,6 +431,9 @@ struct MainView: View {
             await autoStartPlaybackIfNeeded()
         }
         .animation(.spring(duration: 0.3), value: showEPG)
+        .onChange(of: showEPG) { _, isVisible in
+            player.isGuideVisible = isVisible
+        }
     }
 
     private func tune(_ channel: AnaloqChannel, force: Bool = false) {

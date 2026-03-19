@@ -40,6 +40,7 @@ struct TVAppBackground: View {
             )
             .blendMode(.plusLighter)
             .ignoresSafeArea()
+//            Color.black.ignoresSafeArea()
         }
     }
 }
@@ -52,7 +53,14 @@ struct TVSurface: ViewModifier {
             .background(
                 ZStack {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(.ultraThinMaterial)
+                        //.fill(.ultraThinMaterial)
+                        .fill(
+                            LinearGradient(
+                                colors: [TVTheme.surfaceRaised.opacity(0.82), TVTheme.surface.opacity(0.68)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(
                             LinearGradient(
@@ -77,7 +85,7 @@ struct TVSurface: ViewModifier {
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .stroke(Color.black.opacity(0.20), lineWidth: 0.5)
-                    .blur(radius: 1)
+                    //.blur(radius: 1)
             )
             .shadow(color: Color.black.opacity(0.30), radius: 28, y: 12)
     }

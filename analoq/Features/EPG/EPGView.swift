@@ -57,7 +57,7 @@ struct EPGView: View {
     @State private var epg: [String: [EPGEntry]] = [:]
     @State private var selectedEntry: EPGEntry?
     @State private var showHiddenChannels = false
-    @State private var timelineStart = Date.now
+    @State private var timelineStart = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970 / 300) * 300)
     @State private var didInitialScroll = false
     @FocusState private var focusedControl: FocusTarget?
     @State private var lastFocusedChannelControl: FocusTarget?

@@ -11,6 +11,7 @@ class ChannelPlayer: ObservableObject {
     @Published var progress: Double = 0
     @Published var streamMode: StreamMode = .directPlay
     @Published var playbackError: String?
+    var isGuideVisible: Bool = false
 
     let player = AVPlayer()
 
@@ -70,6 +71,7 @@ class ChannelPlayer: ObservableObject {
         loadedItemExpectedEndDate = nil
         resetPlaybackProgressTracking()
         stopProgressTimer()
+        progress = 0
         player.pause()
         player.replaceCurrentItem(with: nil)
         var tunedChannel = channel
@@ -114,6 +116,7 @@ class ChannelPlayer: ObservableObject {
     func stopPlayback() {
         activeTuneID = UUID()
         stopProgressTimer()
+        progress = 0
         if let obs = endObserver { NotificationCenter.default.removeObserver(obs) }
         endObserver = nil
         player.pause()
@@ -307,24 +310,46 @@ class ChannelPlayer: ObservableObject {
                     return
                 }
 
+//                guard let scheduled = self.scheduler.currentItem(for: channel, at: now) else {
+//                    self.currentItem = nil
+//                    self.nextItem = nil
+//                    self.progress = 0
+//                    return
+//                }
+//
+//                self.currentItem = scheduled
+//                self.nextItem = self.scheduler.nextItem(for: channel, at: now)
+//                let duration = max(scheduled.item.durationSeconds, 1)
+//                self.progress = min(max(scheduled.startOffset / duration, 0), 1)
+                
+                // 1. Completely pause UI updates if the heavy guide is open
+                guard !self.isGuideVisible else { return }
+
                 guard let scheduled = self.scheduler.currentItem(for: channel, at: now) else {
-                    self.currentItem = nil
-                    self.nextItem = nil
-                    self.progress = 0
+                    if self.currentItem != nil {
+                        self.currentItem = nil
+                        self.nextItem = nil
+                        self.progress = 0
+                    }
                     return
                 }
 
                 self.currentItem = scheduled
                 self.nextItem = self.scheduler.nextItem(for: channel, at: now)
+                    self.currentItem = scheduled
                 let duration = max(scheduled.item.durationSeconds, 1)
-                self.progress = min(max(scheduled.startOffset / duration, 0), 1)
+                let newProgress = min(max(scheduled.startOffset / duration, 0), 1)
+
+                if abs(self.progress - newProgress) > 0.005 {
+                    self.progress = newProgress
+                }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         progressTimer = timer
     }
 
-    private func stopProgressTimer() { progressTimer?.invalidate(); progressTimer = nil; progress = 0 }
+    private func stopProgressTimer() { progressTimer?.invalidate(); progressTimer = nil; /*progress = 0*/ }
 
     private func playScheduledItem(
         _ scheduled: ScheduledItem,
