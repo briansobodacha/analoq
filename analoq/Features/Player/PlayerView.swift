@@ -415,6 +415,25 @@ struct MainView: View {
             } else {
                 Color.black
                     .ignoresSafeArea()
+                VStack(spacing: 16) {
+                    if store.loadingState == .loading {
+                        ProgressView().tint(TVTheme.accent)
+                        Text("Loading channels...").foregroundStyle(TVTheme.textSecondary)
+                    } else if store.channels.isEmpty {
+                        Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.red)
+                        Text("No channels found.").foregroundStyle(TVTheme.textPrimary)
+                    } else {
+                        ProgressView().tint(TVTheme.accent)
+                        Text("Tuning...").foregroundStyle(TVTheme.textSecondary)
+                    }
+                    
+                    // Give yourself a way out so you aren't stuck
+                    Button("Open Guide") {
+                        withAnimation { showEPG = true }
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.top, 20)
+                }
             }
             if showEPG {
                 EPGView(

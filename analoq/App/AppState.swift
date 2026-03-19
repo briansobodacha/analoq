@@ -33,6 +33,7 @@ final class AppState: ObservableObject {
         guard let token = await auth.loadToken() else {
             route = .login; return
         }
+        print("🎫 PLEX TOKEN: \(token)")
         guard let serverURL = await resolveServer(token: token) else {
             setupServerSelection(token: token)
             route = .serverSelection; return
