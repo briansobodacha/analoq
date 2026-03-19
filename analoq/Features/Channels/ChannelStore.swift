@@ -16,7 +16,7 @@ class ChannelStore: ObservableObject {
     private let favoritesKey = "favoriteChannelIDs"
     private let hiddenKey = "hiddenChannelIDs"
     private let autoHiddenSeededKey = "autoHiddenSeededChannelIDs"
-    private let minimumVisibleItemCount = 4
+    private let minimumVisibleItemCount = 1
 
     init(service: CollectionService) {
         self.service = service
@@ -31,9 +31,45 @@ class ChannelStore: ObservableObject {
             try await withThrowingTaskGroup(of: (Int, [AnaloqChannel]).self) { group in
                 for (index, id) in selection.selectedIDs.enumerated() {
                     group.addTask {
-                        let url = "\(self.service.serverURL)/library/sections/\(id)/collections"
-                        let resp: MediaContainer<AnaloqCollection> = try await self.service.get(url)
-                        let channels = resp.metadata.filter { $0.childCount > 0 }.map { $0.asChannel }
+                        var channels: [AnaloqChannel] = []
+                        do {
+                            // 1. Standard Collections
+                            let collectionsUrl = "\(self.service.serverURL)/library/sections/\(id)/collections"
+                            let resp: MediaContainer<AnaloqCollection> = try await self.service.get(collectionsUrl)
+                            channels = resp.metadata.map { $0.asChannel }
+                            
+                            // 2. "All Library" Channel
+                            let sectionsUrl = "\(self.service.serverURL)/library/sections"
+                            let sectionsResp: MediaContainer<AnaloqLibrary> = try await self.service.get(sectionsUrl)
+                            
+                            if let library = sectionsResp.metadata.first(where: { $0.id == id }) {
+                                let libraryChannel = AnaloqChannel(
+                                    id: "lib-\(id)",
+                                    number: 0,
+                                    name: "All \(library.title)",
+                                    artworkPath: library.thumb,
+                                    itemCount: library.itemCount
+                                )
+                                channels.insert(libraryChannel, at: 0)
+                                
+                                // 3. Dynamic Genre Channels
+                                let genreUrl = "\(self.service.serverURL)/library/sections/\(id)/genre"
+                                if let genreResp: MediaContainer<AnaloqGenre> = try? await self.service.get(genreUrl) {
+                                    let genreChannels = genreResp.metadata.map { genre in
+                                        AnaloqChannel(
+                                            id: "gen-\(id)|\(genre.fastKey)", // Store the full path in the ID
+                                            number: 0,
+                                            name: "\(genre.title) TV",
+                                            artworkPath: library.thumb,
+                                            itemCount: 0 // Count isn't in this specific payload, which is fine
+                                        )
+                                    }
+                                    channels.append(contentsOf: genreChannels)
+                                }
+                            }
+                        } catch {
+                            print("❌ Error: \(error)")
+                        }
                         return (index, channels)
                     }
                 }
@@ -183,4 +219,11 @@ class ChannelStore: ObservableObject {
         defaults.set(Array(seeded), forKey: autoHiddenSeededKey)
         persistPreferences()
     }
+}
+
+// todo relocate with other models
+struct AnaloqGenre: Codable {
+    let key: String
+    let title: String
+    let fastKey: String
 }

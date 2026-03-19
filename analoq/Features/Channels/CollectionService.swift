@@ -13,7 +13,21 @@ actor CollectionService {
 
     func fetchItems(for channel: AnaloqChannel) async throws -> [AnaloqItem] {
         if let cached = itemCache[channel.id] { return cached }
-        let url = "\(serverURL)/library/collections/\(channel.id)/children"
+        
+        let url: String
+        if channel.id.hasPrefix("lib-") {
+            let libraryID = channel.id.dropFirst(4)
+            url = "\(serverURL)/library/sections/\(libraryID)/all"
+        } else if channel.id.hasPrefix("gen-") {
+            // Format: gen-[LibraryID]|[fastKeyPath]
+            let components = channel.id.dropFirst(4).split(separator: "|")
+            if let fastPath = components.last {
+                url = "\(serverURL)\(fastPath)"
+            } else { return [] }
+        } else {
+            url = "\(serverURL)/library/collections/\(channel.id)/children"
+        }
+        
         let response: MediaContainer<AnaloqItemRaw> = try await get(url)
         let items = try await resolveEpisodes(from: response.metadata)
         itemCache[channel.id] = items
